@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>像素钓鱼物语 - 完整版</title>
+    <style>
+        /* 基础样式和像素字体 */
+        body {
+            margin: 0;
+            background: #2a2a2a;
+            color: #eee;
+            font-family: 'Press Start 2P', cursive; /* 假设你加载了这个像素字体 */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            image-rendering: pixelated; /* 关键：让图片和元素像素化 */
+        }
+
+        @font-face {
+            font-family: 'Press Start 2P';
+            src: url('https://fonts.gstatic.com/s/pressstart2p/v15/8GYghNBhicCL-R66kxDhEw.woff2') format('woff2');
+            /* 实际使用时，建议下载字体文件到本地 */
+            font-weight: 400;
+            font-style: normal;
+        }
+
+        #game-wrapper {
+            width: 800px; /* 游戏区域宽度 */
+            height: 600px; /* 游戏区域高度 */
+            border: 8px solid #553311;
+            background: #442200; /* 木质边框和背景 */
+            position: relative;
+            overflow: hidden; /* 防止内容溢出 */
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        /* 游戏场景 */
+        #game-scene {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background: #7bdcb5; /* 陆地/草地 */
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        #sky {
+            height: 40%;
+            background: linear-gradient(to bottom, #87ceeb, #6a5acd); /* 天空 */
+            position: relative;
+        }
+
+        #water {
+            height: 60%;
+            background: #3498db; /* 水面 */
+            position: relative;
+            border-top: 4px solid #2980b9;
+        }
+
+        /* 玩家角色和浮标 */
+        #player {
+            position: absolute;
+            left: 150px; /* 玩家位置 */
+            bottom: 300px; /* 相对于#game-scene底部 */
+            font-size: 60px; /* 角色大小，用Emoji */
+            transform: scaleX(-1); /* 翻转方向 */
+            z-index: 10;
+        }
+
+        #fishing-line {
+            position: absolute;
+            left: 180px;
+            top: 250px; /* 钓鱼竿顶端 */
+            width: 2px;
+            background: #333;
+            transform-origin: top center;
+            transform: rotate(30deg); /* 初始抛竿姿态 */
+            height: 0; /* 初始隐藏 */
+            z-index: 9;
+        }
+
+        #bobber {
+            position: absolute;
+            left: 0; /* JS会更新 */
+            top: 0; /* JS会更新 */
+            font-size: 30px;
+            color: #e74c3c;
+            z-index: 11;
+            display: none; /* 初始隐藏 */
+            transition: top 0.2s ease-out; /* 咬钩时的下沉动画 */
+        }
+        
+        /* UI 元素 */
+        #ui-panel {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            width: 200px;
+            background: rgba(0,0,0,0.7);
+            border: 3px solid #eee;
+            padding: 10px;
+            font-size: 14px;
+            z-index: 20;
+        }
+
+        #action-btn {
+            background: #f1c40f;
+            color: #333;
+            border: none;
+            padding: 10px 15px;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 16px;
+            cursor: pointer;
+            border-bottom: 4px solid #d35400;
+            margin-top: 10px;
+            width: 100%;
+        }
+        #action-btn:active {
+            border-bottom: 0;
+            margin-top: 14px;
+        }
+
+        /* 进度条 */
+        #tension-bar-container {
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 40px;
+            height: 250px;
+            background: rgba(0,0,0,0.7);
+            border: 3px solid #eee;
+            display: none; /* 初始隐藏 */
+            z-index: 20;
+        }
+        #tension-bar-fill {
+            width: 100%;
+            height: 50%; /* 初始填充 */
+            background: linear-gradient(to top, #e74c3c, #c0392b);
+            position: absolute;
+            bottom: 0;
+            transition: height 0.1s linear;
+        }
+        #target-zone {
+            position: absolute;
+            width: 100%;
+            height: 60px; /* 绿色区域高度 */
+            bottom: 95px; /* 绿色区域位置 */
+            background: rgba(46, 204, 113, 0.7);
+            border-top: 2px solid #27ae60;
+            border-bottom: 2px solid #27ae60;
+        }
+        #capture-progress-bar {
+            width: 90%;
+            height: 10px;
+            background: #555;
+            border: 1px solid #eee;
+            margin: 5px auto;
+        }
+        #capture-progress-fill {
+            width: 0%;
+            height: 100%;
+            background: #3498db;
+            transition: width 0.1s linear;
+        }
+
+        /* 钓鱼结果弹窗 */
+        #result-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+        #result-screen h3 { color: #f1c40f; }
+        #result-fish { font-size: 100px; margin: 20px; }
+
+        /* 图鉴 */
+        #gallery-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            box-sizing: border-box;
+            z-index: 101;
+        }
+        #gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-top: 30px;
+            max-width: 700px;
+            width: 100%;
+        }
+        .gallery-slot {
+            background: #333;
+            border: 3px solid #666;
+            padding: 10px;
+            text-align: center;
+            font-size: 12px;
+            height: 100px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .gallery-slot.unlocked {
+            border-color: #f1c40f;
+            color: #f1c40f;
+        }
+        .gallery-slot .fish-icon {
+            font-size: 40px;
+            margin-bottom: 5px;
+        }
+        .gallery-close-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 16px;
+            cursor: pointer;
+            border-bottom: 4px solid #c0392b;
+            margin-top: 30px;
+        }
+        .gallery-close-btn:active {
+            border-bottom: 0;
+            margin-top: 34px;
+        }
+
+        /* 小标题和状态栏 */
+        .header-text {
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: #aaddff;
+        }
+        #status-message {
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <div id="game-scene">
+            <div id="sky"></div>
+            <div id="water">
+                <div id="player">🎣</div>
+                <div id="fishing-line" style="display: none;"></div>
+                <div id="bobber">📍</div>
+            </div>
+        </div>
+
+        <div id="ui-panel">
+            <div class="header-text">状态</div>
+            <div id="status-message">准备就绪！</div>
+            <button id="action-btn" onclick="handleAction()">抛竿</button>
+            <button id="gallery-btn" class="action-btn" style="margin-top: 10px;" onclick="showGallery()">图鉴</button>
+        </div>
+
+        <div id="tension-bar-container">
+            <div style="text-align: center; color: #fff; font-size: 12px; margin-bottom: 5px;">张力</div>
+            <div id="target-zone"></div>
+            <div id="tension-bar-fill"></div>
+            <div style="margin-top: 10px; text-align: center; font-size: 12px;">
+                捕获进度:
+                <div id="capture-progress-bar">
+                    <div id="capture-progress-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="result-screen">
+            <h3>钓到啦！</h3>
+            <div id="result-fish"></div>
+            <p id="result-fish-name" style="font-size: 24px;"></p>
+            <button class="action-btn" onclick="hideResultScreen()" style="margin-top: 20px;">继续</button>
+        </div>
+
+        <div id="gallery-screen">
+            <h3>鱼类图鉴</h3>
+            <div id="gallery-grid">
+                </div>
+            <button class="gallery-close-btn" onclick="hideGallery()">关闭</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 游戏配置 ---
+        const FISH_DATA = [
+            { id: 0, name: "小丑鱼", emoji: "🐠", rarity: "普通", chance: 0.5, tensionSpeed: 1.0 },
+            { id: 1, name: "河豚", emoji: "🐡", rarity: "普通", chance: 0.3, tensionSpeed: 1.2 },
+            { id: 2, name: "金枪鱼", emoji: "🐟", rarity: "稀有", chance: 0.15, tensionSpeed: 1.5 },
+            { id: 3, name: "幻影龙鱼", emoji: "🐉", rarity: "传说", chance: 0.05, tensionSpeed: 2.0 }
+        ];
+
+        const CATCH_DURATION = 5000; // 成功钓到鱼所需的时间 (ms)
+        const TENSION_DECREASE_RATE = 0.8; // 张力自然下降速度 (每帧)
+        const TENSION_CLICK_INCREASE = 12; // 每次点击增加的张力
+        const TARGET_ZONE_MIN = 40; // 绿色区域底部百分比
+        const TARGET_ZONE_MAX = 60; // 绿色区域顶部百分比
+
+        // --- DOM 元素缓存 ---
+        const gameScene = document.getElementById('game-scene');
+        const player = document.getElementById('player');
+        const fishingLine = document.getElementById('fishing-line');
+        const bobber = document.getElementById('bobber');
+        const statusMessage = document.getElementById('status-message');
+        const actionBtn = document.getElementById('action-btn');
+        const tensionBarContainer = document.getElementById('tension-bar-container');
+        const tensionBarFill = document.getElementById('tension-bar-fill');
+        const captureProgressBar = document.getElementById('capture-progress-bar');
+        const captureProgressFill = document.getElementById('capture-progress-fill');
+        const resultScreen = document.getElementById('result-screen');
+        const resultFishEmoji = document.getElementById('result-fish');
+        const resultFishName = document.getElementById('result-fish-name');
+        const galleryScreen = document.getElementById('gallery-screen');
+        const galleryGrid = document.getElementById('gallery-grid');
+
+        // --- 游戏状态变量 ---
+        let gameState = 'IDLE'; // IDLE, CASTING, WAITING, BITING, FIGHTING, RESULT, GALLERY
+        let currentTension = 50; // 0-100%
+        let captureProgress = 0; // 0-100%
+        let fishingLoopId;
+        let currentFish = null;
+        let myCollection = JSON.parse(localStorage.getItem('myFishCollection')) || [];
+
+        // --- 游戏初始化 ---
+        updateGallery(); // 首次加载时更新图鉴
+
+        // --- 游戏逻辑函数 ---
+
+        function handleAction() {
+            if (gameState === 'IDLE') {
+                startCasting();
+            } else if (gameState === 'FIGHTING') {
+                increaseTension();
+            }
+        }
+
+        function startCasting() {
+            gameState = 'CASTING';
+            statusMessage.innerText = '抛竿中...';
+            actionBtn.disabled = true;
+
+            // 抛竿动画
+            player.style.transform = 'scaleX(-1) rotate(-45deg)'; // 玩家后仰
+            fishingLine.style.display = 'block';
+            fishingLine.style.height = '100px'; // 初始鱼线短一点
+            fishingLine.style.left = '180px';
+            fishingLine.style.top = '250px';
+
+            let lineLength = 100;
+            let castInterval = setInterval(() => {
+                lineLength += 10;
+                fishingLine.style.height = lineLength + 'px';
+                if (lineLength >= 300) { // 鱼线达到最长
+                    clearInterval(castInterval);
+                    finishCasting();
+                }
+            }, 50);
+        }
+
+        function finishCasting() {
+            statusMessage.innerText = '鱼线已抛出，静候佳音...';
+            actionBtn.innerText = '等待中...';
+            actionBtn.disabled = true;
+            player.style.transform = 'scaleX(-1) rotate(0deg)'; // 玩家恢复
+            
+            // 浮标定位到水面特定区域
+            const waterRect = water.getBoundingClientRect();
+            const gameWrapperRect = gameWrapper.getBoundingClientRect();
+            const bobberX = Math.random() * (waterRect.width * 0.6) + (waterRect.width * 0.2); // 水面中间区域
+            const bobberY = waterRect.height * 0.7; // 水面下一点
+
+            bobber.style.display = 'block';
+            bobber.style.left = `${bobberX}px`;
+            // bobber的top是相对于game-scene，所以需要减去water的高度
+            bobber.style.top = `${waterRect.top - gameWrapperRect.top + bobberY - bobber.offsetHeight / 2}px`;
+            
+            // 调整鱼线长度和角度以连接玩家和浮标
+            const playerX = 180; // 玩家钓鱼竿出点
+            const playerY = 250; // 玩家钓鱼竿出点
+            const dx = bobberX - playerX;
+            const dy = (waterRect.top - gameWrapperRect.top + bobberY - bobber.offsetHeight / 2) - playerY;
+            const length = Math.sqrt(dx * dx + dy * dy);
+            const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+
+            fishingLine.style.width = `${length}px`;
+            fishingLine.style.height = `2px`; // 变成横向线
+            fishingLine.style.transform = `rotate(${angle}deg)`;
+            fishingLine.style.transformOrigin = `0 0`; // 从左侧起点旋转
+
+
+            gameState = 'WAITING';
+            // 随机等待鱼上钩时间
+            setTimeout(() => {
+                if (gameState === 'WAITING') { // 确保玩家没中断
+                    startBiting();
+                }
+            }, 2000 + Math.random() * 3000);
+        }
+
+        function startBiting() {
+            gameState = 'BITING';
+            statusMessage.innerText = '有鱼上钩了！';
+            actionBtn.innerText = '收竿！';
+            actionBtn.disabled = false;
+            bobber.style.top = `${parseFloat(bobber.style.top) + 15}px`; // 浮标下沉
+            
+            // 短暂提示后进入战斗
+            setTimeout(() => {
+                if (gameState === 'BITING') {
+                    startFighting();
+                }
+            }, 1000);
+        }
+
+        function startFighting() {
+            gameState = 'FIGHTING';
+            statusMessage.innerText = '用力拉！保持张力在绿色区域！';
+            tensionBarContainer.style.display = 'block';
+            actionBtn.innerText = '拉！';
+            actionBtn.disabled = false;
+            currentTension = 50;
+            captureProgress = 0;
+            currentFish = chooseRandomFish(); // 随机选择一条鱼
+
+            // 开始游戏循环
+            fishingLoopId = requestAnimationFrame(gameLoop);
+        }
+
+        function gameLoop() {
+            // 张力自然下降，速度受鱼的影响
+            currentTension -= TENSION_DECREASE_RATE * currentFish.tensionSpeed; 
+            currentTension = Math.max(0, Math.min(100, currentTension)); // 限制在0-100
+
+            // 如果张力在绿色区域，增加捕获进度
+            if (currentTension >= TARGET_ZONE_MIN && currentTension <= TARGET_ZONE_MAX) {
+                captureProgress += 0.5 * (currentFish.tensionSpeed / 1.5); // 鱼越难抓，涨得越快，需要更高强度操作
+                captureProgress = Math.min(100, captureProgress);
+            } else {
+                captureProgress -= 0.5; // 不在绿色区域则下降
+                captureProgress = Math.max(0, captureProgress);
+            }
+
+            // 更新UI
+            tensionBarFill.style.height = `${currentTension}%`;
+            captureProgressFill.style.width = `${captureProgress}%`;
+
+            // 判断胜负
+            if (currentTension <= 0) {
+                endFishing(false, "线断了... 鱼跑了！");
+                return;
+            }
+            if (currentTension >= 100) {
+                endFishing(false, "用力过猛！线断了！");
+                return;
+            }
+            if (captureProgress >= 100) {
+                endFishing(true, `恭喜！你钓到了${currentFish.name}！`);
+                return;
+            }
+
+            fishingLoopId = requestAnimationFrame(gameLoop);
+        }
+
+        function increaseTension() {
+            currentTension += TENSION_CLICK_INCREASE;
+            currentTension = Math.min(100, currentTension);
+        }
+
+        function chooseRandomFish() {
+            const roll = Math.random();
+            let cumulativeChance = 0;
+            for (const fish of FISH_DATA) {
+                cumulativeChance += fish.chance;
+                if (roll < cumulativeChance) {
+                    return fish;
+                }
+            }
+            return FISH_DATA[0]; // 默认返回第一条鱼
+        }
+
+        function endFishing(success, message) {
+            cancelAnimationFrame(fishingLoopId);
+            gameState = 'RESULT';
+            tensionBarContainer.style.display = 'none';
+            bobber.style.display = 'none';
+            fishingLine.style.display = 'none'; // 隐藏鱼线
+            statusMessage.innerText = message;
+            actionBtn.innerText = '返回主界面';
+            actionBtn.disabled = false;
+
+            if (success) {
+                resultFishEmoji.innerText = currentFish.emoji;
+                resultFishName.innerText = currentFish.name;
+                resultScreen.style.display = 'flex';
+                addToCollection(currentFish.id);
+            } else {
+                resultFishEmoji.innerText = "😭";
+                resultFishName.innerText = "鱼跑了...";
+                resultScreen.style.display = 'flex';
+            }
+        }
+
+        function hideResultScreen() {
+            resultScreen.style.display = 'none';
+            gameState = 'IDLE';
+            statusMessage.innerText = '准备就绪！';
+            actionBtn.innerText = '抛竿';
+            player.style.transform = 'scaleX(-1) rotate(0deg)'; // 玩家恢复
+        }
+
+        // --- 图鉴系统 ---
+        function addToCollection(fishId) {
+            if (!myCollection.includes(fishId)) {
+                myCollection.push(fishId);
+                localStorage.setItem('myFishCollection', JSON.stringify(myCollection));
+                updateGallery();
+            }
+        }
+
+        function updateGallery() {
+            galleryGrid.innerHTML = ''; // 清空现有内容
+            FISH_DATA.forEach(fish => {
+                const isUnlocked = myCollection.includes(fish.id);
+                const slot = document.createElement('div');
+                slot.className = `gallery-slot ${isUnlocked ? 'unlocked' : ''}`;
+                slot.innerHTML = `
+                    <span class="fish-icon">${isUnlocked ? fish.emoji : '❓'}</span>
+                    <span class="fish-name">${isUnlocked ? fish.name : '未知鱼种'}</span>
+                    <span class="fish-rarity">${isUnlocked ? fish.rarity : ''}</span>
+                `;
+                galleryGrid.appendChild(slot);
+            });
+        }
+
+        function showGallery() {
+            gameState = 'GALLERY';
+            galleryScreen.style.display = 'flex';
+        }
+
+        function hideGallery() {
+            galleryScreen.style.display = 'none';
+            gameState = 'IDLE'; // 返回游戏主界面
+        }
+
+        // --- 额外：用于替换图片的函数（如果你有像素图） ---
+        function setPlayerImage(imagePath) {
+            // player.style.backgroundImage = `url(${imagePath})`;
+            // player.style.backgroundSize = 'contain';
+            // player.style.backgroundRepeat = 'no-repeat';
+            // player.innerText = ''; // 清除Emoji
+        }
+
+        // --- 初始化设置 ---
+        window.onload = () => {
+            // 可以预加载图片等
+            // setPlayerImage('path/to/player.png');
+            updateGallery(); // 确保图鉴在页面加载时更新
+        };
+    </script>
+</body>
+</html>
